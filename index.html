@@ -27,8 +27,13 @@
     background: var(--bg);
     color: var(--ink);
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    overflow: hidden; height: 100%;
+    overflow: hidden;
+    height: 100%;
+    height: 100dvh;
     cursor: none;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
   body { min-height: 100vh; display: grid; place-items: center; }
 
@@ -214,6 +219,48 @@
     html, body { cursor: auto; }
     .cursor { display: none; }
   }
+
+  @media (max-width: 640px) {
+    .stage {
+      width: min(94vmin, 460px);
+      aspect-ratio: auto;
+    }
+    .logo { aspect-ratio: 1 / 1; }
+    .chrome {
+      padding: 14px 16px;
+      font-size: 9px;
+      letter-spacing: 0.18em;
+    }
+    .chrome .pair { gap: 10px; }
+    .chrome .pair:last-child { display: none; }
+    .chrome.bot .pair:last-child { display: flex; }
+    .caption { margin-top: 6px; gap: 6px; }
+    .coming { font-size: 13px; letter-spacing: 0.36em; text-indent: 0.36em; }
+    .coming::after { width: 22%; }
+    .meta {
+      flex-direction: column;
+      gap: 6px;
+      font-size: 9px;
+    }
+    .meta .dot { display: none; }
+    .crosshair { display: none; }
+    .vignette {
+      background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,0.7) 100%);
+    }
+    .spotlight {
+      background: radial-gradient(
+        circle calc(var(--spot-r) * 0.65) at var(--mx) var(--my),
+        rgba(200, 205, 220, calc(var(--spot-strength) * 0.75)) 0%,
+        rgba(140, 145, 170, calc(var(--spot-strength) * 0.35)) 25%,
+        rgba(80, 85, 110, calc(var(--spot-strength) * 0.12)) 55%,
+        transparent 75%);
+    }
+  }
+  @media (max-height: 520px) {
+    .chrome.top { display: none; }
+    .crosshair.tl, .crosshair.tr { display: none; }
+    .stage { width: min(70vmin, 380px); }
+  }
 </style>
 </head>
 <body>
@@ -282,15 +329,17 @@
     mx = window.innerWidth / 2; my = window.innerHeight / 2;
   });
 
+  // mobile: fewer particles, smaller, less jitter
+  const isMobile = window.matchMedia('(hover: none)').matches || window.innerWidth < 640;
   const cfg = {
-    targetCount: 5500,
+    targetCount: isMobile ? 2800 : 5500,
     alphaThreshold: 110,
     repelR: 70,
     repelF: 7,
     spring: 0.06,
     damping: 0.82,
-    jitter: 0.18,
-    size: 1.6,
+    jitter: isMobile ? 0.12 : 0.18,
+    size: isMobile ? 1.4 : 1.6,
   };
   let particles = [];
   let cw = 0, ch = 0;
@@ -613,6 +662,31 @@
 
   logo.addEventListener('mouseenter', () => cursor.classList.add('over'));
   logo.addEventListener('mouseleave', () => cursor.classList.remove('over'));
+
+  // touch: tap = ping; tap on logo = pulse + shockwave at touch point.
+  // Briefly hold "hasMouse" so connection lines render around touch point.
+  let touchHoldTimer;
+  function handleTouch(e) {
+    if (!e.touches || e.touches.length === 0) return;
+    const t0 = e.touches[0];
+    mx = t0.clientX; my = t0.clientY; hasMouse = true;
+    clearTimeout(touchHoldTimer);
+    touchHoldTimer = setTimeout(() => { hasMouse = false; }, 1500);
+  }
+  window.addEventListener('touchstart', handleTouch, { passive: true });
+  window.addEventListener('touchmove',  handleTouch, { passive: true });
+  logo.addEventListener('touchend', (e) => {
+    if (!e.changedTouches || e.changedTouches.length === 0) return;
+    const t = e.changedTouches[0];
+    const r = canvas.getBoundingClientRect();
+    if (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom) return;
+    const ox = (t.clientX - r.left) * (cw / r.width);
+    const oy = (t.clientY - r.top)  * (ch / r.height);
+    shockwave(ox, oy, 14);
+    emitPulse(ox, oy);
+    spawnPing(t.clientX, t.clientY);
+  }, { passive: true });
+
   logo.addEventListener('click', (e) => {
     const r = canvas.getBoundingClientRect();
     const ox = (e.clientX - r.left) * (cw / r.width);
