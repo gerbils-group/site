@@ -218,6 +218,14 @@
   @media (hover: none) {
     html, body { cursor: auto; }
     .cursor { display: none; }
+    /* spotlight hidden until user is actively pressing */
+    .spotlight {
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    body.pressing .spotlight {
+      opacity: 1;
+    }
   }
 
   @media (max-width: 640px) {
@@ -329,17 +337,17 @@
     mx = window.innerWidth / 2; my = window.innerHeight / 2;
   });
 
-  // mobile: fewer particles, smaller, less jitter
+  // mobile gets denser particles so SINCE 2014 text remains readable
   const isMobile = window.matchMedia('(hover: none)').matches || window.innerWidth < 640;
   const cfg = {
-    targetCount: isMobile ? 2800 : 5500,
+    targetCount: isMobile ? 7500 : 6500,
     alphaThreshold: 110,
     repelR: 70,
     repelF: 7,
     spring: 0.06,
     damping: 0.82,
-    jitter: isMobile ? 0.12 : 0.18,
-    size: isMobile ? 1.4 : 1.6,
+    jitter: isMobile ? 0.10 : 0.18,
+    size: isMobile ? 1.3 : 1.6,
   };
   let particles = [];
   let cw = 0, ch = 0;
@@ -663,18 +671,27 @@
   logo.addEventListener('mouseenter', () => cursor.classList.add('over'));
   logo.addEventListener('mouseleave', () => cursor.classList.remove('over'));
 
-  // touch: tap = ping; tap on logo = pulse + shockwave at touch point.
-  // Briefly hold "hasMouse" so connection lines render around touch point.
-  let touchHoldTimer;
-  function handleTouch(e) {
+  // touch: glow + lines only while pressing. mx/my left in place on touchend
+  // so spotlight fades out where finger lifted (not at center).
+  function handleTouchStart(e) {
     if (!e.touches || e.touches.length === 0) return;
     const t0 = e.touches[0];
     mx = t0.clientX; my = t0.clientY; hasMouse = true;
-    clearTimeout(touchHoldTimer);
-    touchHoldTimer = setTimeout(() => { hasMouse = false; }, 1500);
+    document.body.classList.add('pressing');
   }
-  window.addEventListener('touchstart', handleTouch, { passive: true });
-  window.addEventListener('touchmove',  handleTouch, { passive: true });
+  function handleTouchMove(e) {
+    if (!e.touches || e.touches.length === 0) return;
+    const t0 = e.touches[0];
+    mx = t0.clientX; my = t0.clientY;
+  }
+  function handleTouchEnd() {
+    hasMouse = false;
+    document.body.classList.remove('pressing');
+  }
+  window.addEventListener('touchstart',  handleTouchStart, { passive: true });
+  window.addEventListener('touchmove',   handleTouchMove,  { passive: true });
+  window.addEventListener('touchend',    handleTouchEnd,   { passive: true });
+  window.addEventListener('touchcancel', handleTouchEnd,   { passive: true });
   logo.addEventListener('touchend', (e) => {
     if (!e.changedTouches || e.changedTouches.length === 0) return;
     const t = e.changedTouches[0];
