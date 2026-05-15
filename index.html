@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gerbils — Coming Soon</title>
+<meta name="description" content="Gerbils — 12 years in the making. Coming soon." />
+<link rel="icon" type="image/png" href="assets/gerbils-logo-transparent.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #08080a;
+    --ink: #e8e8ec;
+    --ink-dim: #8a8a92;
+    --silver-1: #5a5a62;
+    --silver-2: #c8c8d0;
+    --silver-3: #f4f4f6;
+    --mx: 50%; --my: 50%;
+    --spot-r: 320px; --spot-strength: 0.35;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    overflow: hidden; height: 100%;
+    cursor: none;
+  }
+  body { min-height: 100vh; display: grid; place-items: center; }
+
+  .vignette {
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.85) 100%);
+    pointer-events: none; z-index: 2;
+  }
+  .grain {
+    position: fixed; inset: -10%;
+    pointer-events: none; opacity: 0.07; z-index: 3;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    animation: grain-shift 1.6s steps(6) infinite;
+  }
+  @keyframes grain-shift {
+    0%{transform:translate(0,0)}20%{transform:translate(-2%,1%)}40%{transform:translate(1%,-2%)}60%{transform:translate(-1%,2%)}80%{transform:translate(2%,-1%)}100%{transform:translate(0,0)}
+  }
+
+  .spotlight {
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 1;
+    background: radial-gradient(
+      circle var(--spot-r) at var(--mx) var(--my),
+      rgba(200, 205, 220, calc(var(--spot-strength) * 1.0)) 0%,
+      rgba(140, 145, 170, calc(var(--spot-strength) * 0.45)) 25%,
+      rgba(80, 85, 110, calc(var(--spot-strength) * 0.15)) 55%,
+      transparent 75%);
+    transition: background 80ms linear;
+  }
+  .spotlight::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(
+      circle calc(var(--spot-r) * 0.45) at var(--mx) var(--my),
+      rgba(255, 240, 220, calc(var(--spot-strength) * 0.25)) 0%, transparent 70%);
+  }
+
+  .cursor {
+    position: fixed;
+    left: var(--mx); top: var(--my);
+    width: 8px; height: 8px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 50;
+    transition: width .3s cubic-bezier(.2,.7,.2,1), height .3s cubic-bezier(.2,.7,.2,1);
+  }
+  .cursor.over { width: 14px; height: 14px; }
+  .cursor .dot {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at center,
+      rgba(245, 248, 255, 0.95) 0%,
+      rgba(200, 220, 240, 0.7) 35%,
+      rgba(120, 150, 190, 0.2) 65%,
+      rgba(0,0,0,0) 100%);
+    border-radius: 50%;
+    transition: background .3s ease;
+  }
+  .cursor.over .dot {
+    background: radial-gradient(circle at center,
+      rgba(255, 255, 255, 1) 0%,
+      rgba(220, 235, 255, 0.85) 30%,
+      rgba(140, 180, 220, 0.3) 65%,
+      rgba(0,0,0,0) 100%);
+  }
+  .cursor-ping {
+    position: fixed;
+    pointer-events: none;
+    z-index: 49;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(220,228,240,0.9);
+    transform: translate(-50%, -50%);
+    animation: ping 0.7s cubic-bezier(.2,.7,.3,1) forwards;
+  }
+  @keyframes ping {
+    0%   { width: 12px; height: 12px; opacity: 1; }
+    100% { width: 220px; height: 220px; opacity: 0; border-width: 0.5px; }
+  }
+
+  .stage {
+    position: relative;
+    width: min(86vmin, 720px);
+    aspect-ratio: 1 / 1.18;
+    display: flex; flex-direction: column; align-items: center;
+    z-index: 10;
+  }
+  .logo {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+  }
+  .logo-canvas {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+  }
+  .src {
+    position: absolute;
+    width: 1px; height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .caption {
+    margin-top: clamp(8px, 1.8vmin, 24px);
+    display: flex; flex-direction: column; align-items: center;
+    gap: clamp(8px, 1.4vmin, 18px);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 1s ease-out 0.2s, transform 1s ease-out 0.2s;
+  }
+  .caption.in { opacity: 1; transform: translateY(0); }
+
+  .coming {
+    font-family: 'Cinzel', 'Times New Roman', serif;
+    font-weight: 500;
+    letter-spacing: 0.42em;
+    text-indent: 0.42em;
+    font-size: clamp(14px, 2.2vmin, 22px);
+    color: transparent;
+    background: linear-gradient(180deg, var(--silver-3) 0%, var(--silver-2) 45%, var(--silver-1) 100%);
+    -webkit-background-clip: text;
+            background-clip: text;
+  }
+  .coming::after {
+    content: ""; display: block;
+    width: 28%; height: 1px;
+    margin: clamp(8px, 1.2vmin, 14px) auto 0;
+    background: linear-gradient(90deg, transparent, rgba(200,200,210,0.6), transparent);
+  }
+  .meta {
+    display: flex; gap: clamp(16px, 3vmin, 36px); align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(9px, 1.3vmin, 11px);
+    font-weight: 300; color: var(--ink-dim);
+    letter-spacing: 0.22em; text-transform: uppercase;
+  }
+  .meta .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--silver-1); display: inline-block; }
+  .meta .live { color: var(--silver-2); }
+  .meta .live .pulse {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #b8b8c0;
+    margin-right: 6px; vertical-align: middle;
+    animation: pulse 2.4s ease-in-out infinite;
+    box-shadow: 0 0 8px rgba(200,200,220,0.6);
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 0.35; transform: scale(0.85); }
+    50%     { opacity: 1; transform: scale(1.15); }
+  }
+
+  .chrome {
+    position: fixed; left: 0; right: 0; z-index: 20;
+    display: flex; justify-content: space-between;
+    padding: clamp(16px, 3vmin, 28px) clamp(20px, 4vmin, 40px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase;
+    color: var(--ink-dim);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.2s ease 1.2s;
+  }
+  .chrome.in { opacity: 1; }
+  .chrome.top { top: 0; } .chrome.bot { bottom: 0; }
+  .chrome .pair { display: flex; gap: clamp(12px, 2vmin, 24px); }
+
+  .crosshair {
+    position: fixed; width: 18px; height: 18px; z-index: 4;
+    opacity: 0; transition: opacity 1s ease 1.5s;
+  }
+  .crosshair.in { opacity: 0.4; }
+  .crosshair::before, .crosshair::after { content: ""; position: absolute; background: var(--silver-1); }
+  .crosshair::before { left: 0; top: 50%; width: 100%; height: 1px; }
+  .crosshair::after  { top: 0; left: 50%; height: 100%; width: 1px; }
+  .crosshair.tl { top: 18px; left: 18px; }
+  .crosshair.tr { top: 18px; right: 18px; }
+  .crosshair.bl { bottom: 18px; left: 18px; }
+  .crosshair.br { bottom: 18px; right: 18px; }
+
+  @media (hover: none) {
+    html, body { cursor: auto; }
+    .cursor { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="spotlight"></div>
+<div class="vignette"></div>
+<div class="grain"></div>
+
+<div class="crosshair tl"></div>
+<div class="crosshair tr"></div>
+<div class="crosshair bl"></div>
+<div class="crosshair br"></div>
+
+<div class="chrome top">
+  <div class="pair">
+    <span>GERBILS</span>
+    <span style="color:var(--silver-2)">/</span>
+    <span>EST. 2014</span>
+  </div>
+  <div class="pair"><span>X · 10</span></div>
+</div>
+<div class="chrome bot">
+  <div class="pair"><span>v0.1 — coming soon</span></div>
+  <div class="pair"><span id="coord">[ 00.00 / 00.00 ]</span></div>
+</div>
+
+<main class="stage" id="stage">
+  <div class="logo" id="logo">
+    <img class="src" id="src" src="assets/gerbils-logo-transparent.png" alt="Gerbils" />
+    <canvas class="logo-canvas" id="logo-canvas"></canvas>
+  </div>
+
+  <div class="caption" id="caption">
+    <div class="coming">COMING SOON</div>
+    <div class="meta">
+      <span class="live"><span class="pulse"></span>12 YEARS IN THE MAKING</span>
+      <span class="dot"></span>
+      <span>MMXXIV</span>
+    </div>
+  </div>
+</main>
+
+<div class="cursor" id="cursor">
+  <div class="dot"></div>
+</div>
+
+<script>
+(function() {
+  const root = document.documentElement;
+  const logo = document.getElementById('logo');
+  const canvas = document.getElementById('logo-canvas');
+  const ctx = canvas.getContext('2d');
+  const src = document.getElementById('src');
+  const caption = document.getElementById('caption');
+  const cursor = document.getElementById('cursor');
+  const coord = document.getElementById('coord');
+  const chromes = document.querySelectorAll('.chrome');
+  const crosses = document.querySelectorAll('.crosshair');
+
+  let mx = window.innerWidth / 2, my = window.innerHeight / 2;
+  let sx = mx, sy = my;
+  let hasMouse = false;
+  window.addEventListener('mousemove', (e) => { mx = e.clientX; my = e.clientY; hasMouse = true; });
+  window.addEventListener('mouseleave', () => {
+    hasMouse = false;
+    mx = window.innerWidth / 2; my = window.innerHeight / 2;
+  });
+
+  const cfg = {
+    targetCount: 5500,
+    alphaThreshold: 110,
+    repelR: 70,
+    repelF: 7,
+    spring: 0.06,
+    damping: 0.82,
+    jitter: 0.18,
+    size: 1.6,
+  };
+  let particles = [];
+  let cw = 0, ch = 0;
+  let mouseC = { x: -9999, y: -9999, active: false };
+  let assembling = false;
+
+  const pulses = [];
+  const PULSE_SPEED = 0.65;
+  const PULSE_WIDTH = 0.10;
+  const PULSE_MAX_R = 0.95;
+  const PULSE_INTENSITY = 1.0;
+  const PULSE_EVERY_MS = 5500;
+
+  function emitPulse(originX, originY) {
+    if (originX == null) {
+      const gerbils = particles.filter(p => p.isGerbil && p.state === 'settled');
+      if (gerbils.length === 0) return;
+      const seed = gerbils[Math.floor(Math.random() * gerbils.length)];
+      originX = seed.hx; originY = seed.hy;
+    }
+    pulses.push({
+      x: originX, y: originY,
+      r: 0,
+      speed: PULSE_SPEED * cw,
+      maxR: PULSE_MAX_R * cw,
+      width: PULSE_WIDTH * cw,
+      intensity: PULSE_INTENSITY,
+    });
+  }
+
+  function sizeCanvas() {
+    const r = logo.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cw = Math.round(r.width * dpr);
+    ch = Math.round(r.height * dpr);
+    canvas.width = cw; canvas.height = ch;
+  }
+
+  function easeOutCubic(k) { return 1 - Math.pow(1 - k, 3); }
+
+  function sample() {
+    if (!src.complete || src.naturalWidth === 0) return false;
+    sizeCanvas();
+    const off = document.createElement('canvas');
+    off.width = cw; off.height = ch;
+    const octx = off.getContext('2d', { willReadFrequently: true });
+    const iw = src.naturalWidth, ih = src.naturalHeight;
+    const s = Math.min(cw / iw, ch / ih);
+    const dw = iw * s, dh = ih * s;
+    octx.drawImage(src, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+    const data = octx.getImageData(0, 0, cw, ch).data;
+
+    let estCount = 0;
+    const probe = 4;
+    for (let y = 0; y < ch; y += probe) {
+      for (let x = 0; x < cw; x += probe) {
+        const a = data[(y*cw + x)*4 + 3];
+        if (a >= cfg.alphaThreshold) estCount++;
+      }
+    }
+    const total = estCount * probe * probe;
+    const stride = Math.max(2, Math.round(Math.sqrt(total / cfg.targetCount)));
+
+    particles = [];
+    const ccx = cw / 2, ccy = ch / 2;
+    const maxR = Math.max(cw, ch);
+
+    for (let y = 0; y < ch; y += stride) {
+      for (let x = 0; x < cw; x += stride) {
+        const i = (y * cw + x) * 4;
+        const a = data[i + 3];
+        if (a < cfg.alphaThreshold) continue;
+
+        const bright = (data[i] + data[i+1] + data[i+2]) / (3 * 255);
+        const alpha = Math.min(1, (a / 255) * (0.55 + 0.5 * bright));
+
+        const ang = Math.random() * Math.PI * 2;
+        const dist = maxR * (0.85 + Math.random() * 1.0);
+        const px = ccx + Math.cos(ang) * dist;
+        const py = ccy + Math.sin(ang) * dist;
+
+        const dCenter = Math.hypot(x - ccx, y - ccy) / (maxR * 0.5);
+        const delay = dCenter * 500 + Math.random() * 400;
+        const dur = 1300 + Math.random() * 700;
+
+        // top ~75% is gerbil+circle; bottom is GERBILS/SINCE 2014 text
+        const isGerbil = (y / ch) < 0.755;
+
+        particles.push({
+          hx: x, hy: y,
+          sx: px, sy: py,
+          x: px, y: py,
+          vx: 0, vy: 0,
+          a: alpha,
+          delay, dur,
+          state: 'pending',
+          startAt: 0,
+          isGerbil,
+          pulse: 0,
+        });
+      }
+    }
+    return true;
+  }
+
+  function startAssembly() {
+    assembling = true;
+    const t0 = performance.now();
+    for (const p of particles) {
+      p.x = p.sx; p.y = p.sy;
+      p.vx = 0; p.vy = 0;
+      p.state = 'pending';
+      p.startAt = t0 + p.delay;
+    }
+    const maxDur = Math.max(...particles.map(p => p.delay + p.dur));
+    setTimeout(() => {
+      caption.classList.add('in');
+      chromes.forEach(c => c.classList.add('in'));
+      crosses.forEach(c => c.classList.add('in'));
+      emitPulse();
+    }, maxDur + 200);
+  }
+
+  function shockwave(ox, oy, force) {
+    const rmax = Math.max(cw, ch);
+    for (const p of particles) {
+      if (p.state !== 'settled') continue;
+      const dx = p.x - ox, dy = p.y - oy;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      const k = Math.max(0, 1 - d / (rmax * 0.7));
+      p.vx += (dx / d) * force * k;
+      p.vy += (dy / d) * force * k;
+    }
+  }
+
+  function updateMouseC() {
+    if (!hasMouse) { mouseC.active = false; return; }
+    const r = canvas.getBoundingClientRect();
+    if (sx < r.left - 80 || sx > r.right + 80 || sy < r.top - 80 || sy > r.bottom + 80) {
+      mouseC.active = false; return;
+    }
+    mouseC.active = true;
+    mouseC.x = (sx - r.left) * (cw / r.width);
+    mouseC.y = (sy - r.top)  * (ch / r.height);
+  }
+
+  function step(now, dt) {
+    const rr = cfg.repelR * cfg.repelR;
+    let anyFlying = false;
+
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const pl = pulses[i];
+      pl.r += pl.speed * (dt / 1000);
+      if (pl.r > pl.maxR + pl.width) pulses.splice(i, 1);
+    }
+
+    for (const p of particles) {
+      if (p.state === 'pending') {
+        if (now < p.startAt) { anyFlying = true; continue; }
+        p.state = 'flying';
+      }
+
+      if (p.state === 'flying') {
+        const k = Math.min(1, (now - p.startAt) / p.dur);
+        const e = easeOutCubic(k);
+        p.x = p.sx + (p.hx - p.sx) * e;
+        p.y = p.sy + (p.hy - p.sy) * e;
+        if (k >= 1) {
+          p.state = 'settled';
+          p.x = p.hx; p.y = p.hy;
+          p.vx = (Math.random()-0.5) * 0.4;
+          p.vy = (Math.random()-0.5) * 0.4;
+        } else {
+          anyFlying = true;
+        }
+        continue;
+      }
+
+      p.vx += (p.hx - p.x) * cfg.spring;
+      p.vy += (p.hy - p.y) * cfg.spring;
+
+      if (mouseC.active) {
+        const dx = p.x - mouseC.x;
+        const dy = p.y - mouseC.y;
+        const d2 = dx*dx + dy*dy;
+        if (d2 < rr && d2 > 0.5) {
+          const d = Math.sqrt(d2);
+          const f = 1 - d / cfg.repelR;
+          const ff = f * f * cfg.repelF;
+          p.vx += (dx / d) * ff;
+          p.vy += (dy / d) * ff;
+        }
+      }
+
+      p.vx += (Math.random()-0.5) * cfg.jitter;
+      p.vy += (Math.random()-0.5) * cfg.jitter;
+      p.vx *= cfg.damping;
+      p.vy *= cfg.damping;
+      p.x += p.vx;
+      p.y += p.vy;
+
+      if (p.isGerbil && pulses.length > 0) {
+        let best = 0;
+        for (const pl of pulses) {
+          const d = Math.hypot(p.hx - pl.x, p.hy - pl.y);
+          const diff = Math.abs(d - pl.r);
+          if (diff < pl.width) {
+            const k = 1 - diff / pl.width;
+            const ageFade = 1 - Math.min(1, pl.r / pl.maxR);
+            const v = k * k * ageFade * pl.intensity;
+            if (v > best) best = v;
+          }
+        }
+        if (best > p.pulse) p.pulse = best;
+      }
+      if (p.pulse > 0) {
+        p.pulse *= 0.92;
+        if (p.pulse < 0.01) p.pulse = 0;
+      }
+    }
+
+    if (assembling && !anyFlying) assembling = false;
+  }
+
+  const LINK_R = 130;
+  const LINK_MAX = 14;
+  const LINK_STRENGTH = 0.55;
+
+  function drawConnections() {
+    if (!mouseC.active) return;
+    const r2 = LINK_R * LINK_R;
+    const links = [];
+    for (const p of particles) {
+      if (p.state !== 'settled') continue;
+      const dx = p.x - mouseC.x;
+      const dy = p.y - mouseC.y;
+      const d2 = dx*dx + dy*dy;
+      if (d2 < r2) links.push({ p, d2 });
+    }
+    if (links.length === 0) return;
+    links.sort((a, b) => a.d2 - b.d2);
+    const n = Math.min(LINK_MAX, links.length);
+
+    ctx.lineWidth = 0.6;
+    for (let i = 0; i < n; i++) {
+      const { p, d2 } = links[i];
+      const d = Math.sqrt(d2);
+      const k = 1 - d / LINK_R;
+      const a = k * k * LINK_STRENGTH;
+      ctx.strokeStyle = `rgba(180, 210, 240, ${a * 0.85})`;
+      ctx.beginPath();
+      ctx.moveTo(mouseC.x, mouseC.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(220, 235, 255, ${a})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const grad = ctx.createRadialGradient(mouseC.x, mouseC.y, 0, mouseC.x, mouseC.y, LINK_R * 0.5);
+    grad.addColorStop(0, `rgba(200, 220, 240, ${LINK_STRENGTH * 0.18})`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(mouseC.x, mouseC.y, LINK_R * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function draw(now) {
+    ctx.clearRect(0, 0, cw, ch);
+    const sz = cfg.size;
+    const half = sz / 2;
+
+    for (const p of particles) {
+      if (p.state === 'pending') continue;
+      let a = p.a;
+
+      if (p.state === 'flying') {
+        const k = Math.min(1, (now - p.startAt) / p.dur);
+        a *= 0.35 + 0.65 * k;
+      }
+
+      const pulse = p.pulse || 0;
+      if (pulse > 0.02) {
+        ctx.fillStyle = `rgba(220,240,255,${pulse * 0.4})`;
+        ctx.fillRect(p.x - half * 3, p.y - half * 3, sz * 3, sz * 3);
+        const baseR = 220, baseG = 224, baseB = 236;
+        const r = Math.round(baseR + (255 - baseR) * pulse);
+        const g = Math.round(baseG + (252 - baseG) * pulse);
+        const b = Math.round(baseB + (255 - baseB) * pulse);
+        const finalA = Math.min(1, a + pulse * 0.7);
+        ctx.fillStyle = `rgba(${r},${g},${b},${finalA})`;
+      } else {
+        ctx.fillStyle = `rgba(220,224,236,${a})`;
+      }
+      ctx.fillRect(p.x - half, p.y - half, sz, sz);
+    }
+
+    drawConnections();
+  }
+
+  let lastFrameTime = performance.now();
+  function tick(now) {
+    const dt = Math.min(64, now - lastFrameTime);
+    lastFrameTime = now;
+    sx += (mx - sx) * 0.18;
+    sy += (my - sy) * 0.18;
+    root.style.setProperty('--mx', sx + 'px');
+    root.style.setProperty('--my', sy + 'px');
+    if (coord) {
+      const cx = ((sx / window.innerWidth) * 100).toFixed(2).padStart(5, '0');
+      const cy = ((sy / window.innerHeight) * 100).toFixed(2).padStart(5, '0');
+      coord.textContent = `[ ${cx} / ${cy} ]`;
+    }
+    updateMouseC();
+    step(now, dt);
+    draw(now);
+    requestAnimationFrame(tick);
+  }
+
+  logo.addEventListener('mouseenter', () => cursor.classList.add('over'));
+  logo.addEventListener('mouseleave', () => cursor.classList.remove('over'));
+  logo.addEventListener('click', (e) => {
+    const r = canvas.getBoundingClientRect();
+    const ox = (e.clientX - r.left) * (cw / r.width);
+    const oy = (e.clientY - r.top)  * (ch / r.height);
+    shockwave(ox, oy, 14);
+    emitPulse(ox, oy);
+    spawnPing(e.clientX, e.clientY);
+  });
+  window.addEventListener('click', (e) => {
+    spawnPing(e.clientX, e.clientY);
+  });
+  function spawnPing(x, y) {
+    const ping = document.createElement('div');
+    ping.className = 'cursor-ping';
+    ping.style.left = x + 'px';
+    ping.style.top = y + 'px';
+    document.body.appendChild(ping);
+    setTimeout(() => ping.remove(), 750);
+  }
+
+  function playIntro() {
+    caption.classList.remove('in');
+    chromes.forEach(c => c.classList.remove('in'));
+    crosses.forEach(c => c.classList.remove('in'));
+    if (!sample()) {
+      setTimeout(playIntro, 100);
+      return;
+    }
+    startAssembly();
+  }
+
+  let rt;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      const wasAssembling = assembling;
+      sample();
+      if (!wasAssembling) {
+        for (const p of particles) {
+          p.x = p.hx; p.y = p.hy;
+          p.vx = 0; p.vy = 0;
+          p.state = 'settled';
+        }
+      } else {
+        startAssembly();
+      }
+    }, 150);
+  });
+
+  if (src.complete && src.naturalWidth > 0) {
+    playIntro();
+  } else {
+    src.addEventListener('load', playIntro, { once: true });
+  }
+  requestAnimationFrame(tick);
+
+  setInterval(() => emitPulse(), PULSE_EVERY_MS);
+})();
+</script>
+
+</body>
+</html>
